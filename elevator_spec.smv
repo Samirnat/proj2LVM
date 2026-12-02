@@ -80,11 +80,9 @@ ASSIGN
 LTLSPEC G(!(door=open & next(level)!=level))
 LTLSPEC G(door=open -> F(door=closed) )
 LTLSPEC G(door=open -> (level=0 & req0 | level=1 & req1 | level=2 & req2) )
-LTLSPEC G( (req0 -> F(level=0)) & (req1 -> F(level=1)) & (req2 -> F(level=2)) )
+LTLSPEC G( (req0 -> F(level=0 & door=open)) & (req1 -> F(level=1 & door=open)) & (req2 -> F(level=2 & door=open)))
 CTLSPEC AG (EF (level=0 & door=open) )
 
--- (a) safety property porque certifica-se de que algo mau (o elevador mover-se com a porta aberta nunca acontece); (b) liveness property (o sistema avança sempre, não ficamos parados porque a porta está sempre aberta); (c) safety property (não queremos que a porta abra sem que alguém o peça); (d) liveness property, se o botão for primido eventualmente a porta abrir-se-á nesse piso; (e) safety property, nunca se passa que o elevador não possa estar no piso 0 com a porta aberta.
--- (e) can not be expressed in LTL because whatever happens means that what follows in the property must be for all possible paths, also we can`t say that there is a possibility of something happening in LTL, only that it is false that something never happens, which is equivalent to saying that that something will happen some time in the future.
 
  
 

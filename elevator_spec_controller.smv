@@ -1,0 +1,109 @@
+-- Logic and Model Checking, Fall 2026 -- Project 2, Exercise 2
+-- Elevator serving a building with three floors (0, 1 and 2).
+
+MODULE main
+VAR
+  level : 0..2;              -- floor where the car currently is
+  door  : {open, closed};     -- the car door
+  req0  : boolean;            -- there is a pending call for level 0
+  req1  : boolean;            -- there is a pending call for level 1
+  req2  : boolean;            -- there is a pending call for level 2
+  turn  : {zero,dois};        -- se for preciso escolher entre o piso 0 e
+                              --    o piso 2
+
+IVAR
+  press0 : boolean;           -- someone presses the call button of level 0
+  press1 : boolean;           -- someone presses the call button of level 1
+  press2 : boolean;           -- someone presses the call button of level 2
+
+DEFINE
+  req_here  := case level = 0 : req0;  level = 1 : req1;  TRUE : req2;  esac;
+  req_above := case level = 0 : req1 | req2;  level = 1 : req2;  TRUE : FALSE;  esac;
+  req_below := case level = 2 : req0 | req1;  level = 1 : req0;  TRUE : FALSE;  esac;
+
+ASSIGN
+  init(level) := 0;
+  init(door)  := closed;
+  init(req0)  := FALSE;
+  init(req1)  := FALSE;
+  init(req2)  := FALSE;
+  init(turn)  := zero;
+
+  -------------------------------------------------------------------
+  -- Environment: call buttons (do NOT modify this part).
+  -- A call is registered when the button is pressed, unless the car is
+  -- already at that floor. A call is cleared when the car is at that
+  -- floor with the door open.
+  -------------------------------------------------------------------
+  next(req0) :=
+    case
+      level = 0 & door = open : FALSE;
+      level != 0 & press0     : TRUE;
+      TRUE                    : req0;
+    esac;
+  next(req1) :=
+    case
+      level = 1 & door = open : FALSE;
+      level != 1 & press1     : TRUE;
+      TRUE                    : req1;
+    esac;
+  next(req2) :=
+    case
+      level = 2 & door = open : FALSE;
+      level != 2 & press2     : TRUE;
+      TRUE                    : req2;
+    esac;
+
+  -------------------------------------------------------------------
+  -- Controller.
+  -- An open door is closed in the next step. With the door closed, the
+  -- car opens the door if there is a call for the current floor;
+  -- otherwise it moves one floor down if there is a call below, or one
+  -- floor up if there is a call above; otherwise it stays where it is.
+  -------------------------------------------------------------------
+  next(door) :=
+    case
+      door = open : closed;
+      req_here    : open;
+      TRUE        : closed;
+    esac;
+
+  next(level) :=
+    case
+      door = open             : level;
+      req_here                : level;
+      level = 1 & req_below & req_above & turn=zero  : 0;
+      level = 1 & req_below & req_above & turn=dois  : 2;
+      level = 1 & req_below   : 0;
+      level = 2 & req_below   : 1;
+      level = 0 & req_above   : 1;
+      level = 1 & req_above   : 2;
+      TRUE                    : level;
+    esac;
+
+  next(turn) :=
+    case 
+        door = open                                    : turn;
+        req_here                                       : turn;
+        level = 1 & req_below & req_above & turn=zero  : dois;
+        level = 1 & req_below & req_above & turn=dois  : zero;
+        TRUE                                           : turn;
+    esac;
+        
+    
+
+LTLSPEC G(!(door=open & next(level)!=level))
+LTLSPEC G(door=open -> F(door=closed) )
+LTLSPEC G(door=open -> (level=0 & req0 | level=1 & req1 | level=2 & req2) )
+LTLSPEC G( (req0 -> F(level=0 & door=open)) & (req1 -> F(level=1 & door=open)) & (req2 -> F(level=2 & door=open)))
+CTLSPEC AG (EF (level=0 & door=open) )
+
+
+
+
+
+ 
+
+
+
+
