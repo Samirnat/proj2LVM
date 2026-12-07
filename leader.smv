@@ -1,0 +1,50 @@
+MODULE project(N,numeroprojinicial)
+FROZENVAR 
+    identifier: 1..N;
+
+VAR
+    numeroproj: 0..N-1;
+    read: boolean;
+    memoria: 1..N;
+    --send: boolean;
+
+ASSIGN
+    init(numeroproj):=numeroprojinicial;
+    next(numeroproj):= numeroproj;
+    init(read):=TRUE;
+    next(read):=
+        case
+            read : FALSE;
+            TRUE : TRUE;
+        esac;
+
+
+MODULE main
+    VAR
+        buffer: array 0..2 of 0..3;
+        project0 : project(3,0);
+        project1 : project(3,1);
+        project2 : project(3,2);
+    
+    INIT
+        buffer[0]=project0.identifier & buffer[1]=project1.identifier & buffer[2]=project2.identifier;
+
+    TRANS
+        (project0.read -> next(buffer[2])=0) &
+        (project1.read -> next(buffer[0])=0) &
+        (project2.read -> next(buffer[1])=0);
+
+    TRANS
+        project0.read & buffer[2] > project0.identifier  -> (next(buffer[1]):=
+                                                                                case
+                                                                                    buffer[1]=0 : buffer[2];
+                                                                                    TRUE : buffer[1];
+                                                                                esac) 
+                                                            & next(memoria):= 
+                                                                    case
+                                                                        buffer[1]=0 : memoria
+                                                                        TRUE : buffer[2];
+    
+                                                                                
+
+
