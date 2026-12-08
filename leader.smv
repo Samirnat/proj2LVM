@@ -1,50 +1,72 @@
-MODULE project(N,numeroprojinicial)
-FROZENVAR 
-    identifier: 1..N;
-
+MODULE project(id, buf_in, buf_out)
 VAR
-    numeroproj: 0..N-1;
-    read: boolean;
-    memoria: 1..N;
-    --send: boolean;
+    memoria : 0..3;
+    leader  : boolean;
+    enviou_inicial : boolean; -- Controla o envio do próprio ID no arranque
 
 ASSIGN
-    init(numeroproj):=numeroprojinicial;
-    next(numeroproj):= numeroproj;
-    init(read):=TRUE;
-    next(read):=
+    init(memoria) := 0;
+    init(leader)  := FALSE;
+    init(enviou_inicial) := FALSE;
+
+    -- 1. Gestão da Memória Local
+    next(memoria) :=
         case
-            read : FALSE;
-            TRUE : TRUE;
+            -- Se recebeu um ID maior e o buffer de saída está ocupado, guarda na memória
+            buf_in > id & buf_out != 0 : buf_in;
+            -- Se tinha algo na memória e o buffer de saída ficou livre, limpa a memória (vai enviar agora)
+            memoria != 0 & buf_out = 0 : 0;
+            TRUE : memoria;
         esac;
 
 
+    -- 3. Escrita no Buffer de Saída (só escreve se estiver livre = 0)
+    next(buf_out) :=
+        case
+            -- Passo inicial: tenta colocar o próprio ID no buffer de saída
+            !enviou_inicial & buf_out = 0 : id;
+            -- Prioridade 1: esvaziar a memória se o buffer de saída estiver livre
+            memoria != 0 & buf_out = 0    : memoria;
+            -- Prioridade 2: reencaminhar diretamente o que chegou, se for maior e o buffer estiver livre
+            buf_in > id & buf_out = 0     : buf_in;
+            TRUE                          : buf_out;
+        esac;
+
+    next(enviou_inicial) :=
+        case
+            !enviou_inicial & buf_out = 0 : TRUE;
+            TRUE : enviou_inicial;
+        esac;
+
+    -- 4. Condição de Vitória
+    next(leader) :=
+        case
+            buf_in = id : TRUE;
+            TRUE        : leader;
+        esac;
+
+TRANS
+    (buf_in != 0) -> next(buf_in)=0;
+
 MODULE main
-    VAR
-        buffer: array 0..2 of 0..3;
-        project0 : project(3,0);
-        project1 : project(3,1);
-        project2 : project(3,2);
-    
-    INIT
-        buffer[0]=project0.identifier & buffer[1]=project1.identifier & buffer[2]=project2.identifier;
+VAR
+    -- Buffers partilhados (0 = vazio)
+    b0 : 0..3; -- Entre p2 e p0
+    b1 : 0..3; -- Entre p0 e p1
+    b2 : 0..3; -- Entre p1 e p2
 
-    TRANS
-        (project0.read -> next(buffer[2])=0) &
-        (project1.read -> next(buffer[0])=0) &
-        (project2.read -> next(buffer[1])=0);
+    -- Instâncias com IDs únicos (ex: 1, 3, 2)
+    p0 : project(1, b0, b1);
+    p1 : project(3, b1, b2);
+    p2 : project(2, b2, b0);
 
-    TRANS
-        project0.read & buffer[2] > project0.identifier  -> (next(buffer[1]):=
-                                                                                case
-                                                                                    buffer[1]=0 : buffer[2];
-                                                                                    TRUE : buffer[1];
-                                                                                esac) 
-                                                            & next(memoria):= 
-                                                                    case
-                                                                        buffer[1]=0 : memoria
-                                                                        TRUE : buffer[2];
-    
-                                                                                
+INIT
+    b0 = 0 & b1 = 0 & b2 = 0;
 
+-- Verificação LTL: eventualmente o p1 (ID 3) será eleito líder e os outros não
 
+LTLSPEC G ( (p1.leader & !p0.leader & !p2.leader) | (!p1.leader & p0.leader & !p2.leader) | (!p1.leader & !p0.leader & p2.leader) )
+LTLSPEC F (p1.leader | p0.leader | p2.leader)
+LTLSPEC G ( (p0.id = 3 -> F (p0.leader)) & (p1.id = 3 -> F (p1.leader)) & (p2.id = 3 -> F (p2.leader)) )
+LTLSPEC F ( G (p0.leader | p1.leader | p2.leader))
+LTLSPEC F G (b0=0 & b1=0 & b2=0)
